@@ -37,9 +37,23 @@ async function order(product) {
   const body = await response.json();
   if (response.ok) {
     showMessage(`Commande ${body.id} confirmée, total ${body.total.toFixed(2)} €`, 'ok');
+    await loadProducts();
   } else {
     showMessage(body.error || 'Erreur', 'error');
   }
 }
 
 loadProducts();
+
+
+
+
+
+
+
+
+
+
+
+
+

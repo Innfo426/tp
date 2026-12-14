@@ -37,6 +37,7 @@ const defaultPaymentGateway = { charge: async () => ({ ok: true }) };
 const defaultMailer = { send: async () => {} };
 
 const PRODUCT_COLUMNS = 'id, name, price::float AS price, stock';
+const SUPPLIER_CACHE_TTL_MS = 10_000;
 
 // Interroge le fournisseur pour confirmer que les produits sont disponibles.
 const checkSupplierAvailability = () => new Promise((resolve) => setTimeout(resolve, 300));
@@ -46,6 +47,17 @@ function createApp({ pool, paymentGateway = defaultPaymentGateway, mailer = defa
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
+  let supplierCheckedAt = 0;
+
+  async function ensureSupplierChecked() {
+    const now = Date.now();
+    if (now - supplierCheckedAt < SUPPLIER_CACHE_TTL_MS) {
+      return;
+    }
+    await checkSupplierAvailability();
+    supplierCheckedAt = Date.now();
+  }
+
   const orderService = createOrderService({
     paymentGateway,
     orderRepository: createPgOrderRepository(pool),
@@ -53,7 +65,7 @@ function createApp({ pool, paymentGateway = defaultPaymentGateway, mailer = defa
   });
 
   app.get('/products', async (req, res) => {
-    await checkSupplierAvailability();
+    await ensureSupplierChecked();
     const { rows } = await pool.query(`SELECT ${PRODUCT_COLUMNS} FROM products ORDER BY id`);
     res.json(rows);
   });
@@ -102,3 +114,4 @@ function createApp({ pool, paymentGateway = defaultPaymentGateway, mailer = defa
 }
 
 module.exports = { createApp };
+
